@@ -1,48 +1,135 @@
-  
+/*
+  Styled to blend in with cccog.com (Squarespace), which shows this page in an iframe.
+
+  The church site uses:
+    headings  Montserrat, normal weight, dark teal (#1e5254)
+    text      "Bebas Neue Pro SemiExpanded" (an Adobe font licensed to Squarespace that
+              can't be used here), dark teal, about 23px, loose line spacing
+    buttons   Poppins 500, teal background, white text, 6.4px rounded corners
+  Barlow Semi Condensed is the closest free match for the text font.
+
+  The iframe on the church page has a fixed height (1800px) and scrolls if the
+  content is taller, so keep the spacing compact.
+*/
+
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500&family=Montserrat:wght@400;500&family=Poppins:wght@500&display=swap");
+
+:root {
+  --teal: #1e5254;
+  --teal-dark: #143a3b;
+  --text-size: clamp(17px, 3.5vw, 22px);
+}
+
 body {
-    font-family: 'Futura PT', sans-serif;
-    font-size: 3.5vw;
-  }
-  
-  button {
-    height: auto;
-    width: auto;
-    padding: 1em;
+  margin: 0;
+  padding: 0 2px 24px;
+  background: transparent;
+  color: var(--teal);
+  font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  font-size: var(--text-size);
+  line-height: 1.6;
+}
+
+h2,
+h3 {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--teal);
+}
+
+h2 {
+  font-size: 1.45em;
+  margin: 1.1em 0 0.4em;
+}
+
+h3 {
+  font-size: 1.1em;
+  font-weight: 500;
+  margin: 1.2em 0 0.3em;
+}
+
+body > :first-child {
+  margin-top: 0.3em;
+}
+
+p {
+  margin: 0 0 0.6em;
+}
+
+/* Readings: one per line, kept close together */
+h3 + p,
+p + p {
+  margin-top: 0;
+}
+
+a,
+a:link,
+a:visited {
+  color: var(--teal);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover,
+a:focus {
+  color: var(--teal-dark);
+  text-decoration-thickness: 2px;
+}
+
+/* Previous / Next / date / Search */
+div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 1.4em;
+}
+
+button,
+input {
+  font-family: "Poppins", sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  border-radius: 6.4px;
+  padding: 0.9em 1.6em;
+  height: auto;
+}
+
+button {
+  background: var(--teal);
+  color: #fff;
+  border: 2px solid var(--teal);
+  cursor: pointer;
+}
+
+button:hover,
+button:focus-visible {
+  background: var(--teal-dark);
+  border-color: var(--teal-dark);
+}
+
+input {
+  background: #fff;
+  color: var(--teal);
+  border: 2px solid var(--teal);
+  padding: 0.8em 1em;
+}
+
+/* Phones: keep the four controls on one row where possible */
+@media (max-width: 480px) {
+  div {
+    gap: 6px;
   }
 
-  button#previous {
-    font-size: 3vw;
+  button,
+  input {
+    font-size: 13px;
+    padding: 0.8em 0.9em;
   }
-
-  button#next {
-    font-size: 3vw;
-  }
-
-  input#input {
-    font-size: 3vw;
-  }
-
-  button#search {
-    font-size: 3vw;
-  }
-
 
   input {
-    height: auto;
-    padding: 1em;
+    padding: 0.7em 0.5em;
   }
-  
-  div {
-    display: block;
-  }
-
-  a {
-      text-decoration: none;
-  }
-  
-  a:link {
-      color: #56331d;
-  }
-  a:hover {
-      color: #1e5254;
-  }
+}

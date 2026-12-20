@@ -1,32 +1,129 @@
-# Daily Bible Verse Project
+# Moravian Daily Texts for Centralia Community Church
 
-This is a small project written for the [CENTRALIA COMMUNITY CHURCH](https://cccog.com). We receive a yearly text file that contains information, bible verses and prayers for each day of the year. Our goal was to turn that into a webpage that could be embedded into the churches Squarespace site.
+This repository is the Daily Text page shown on
+[cccog.com/moravian](https://cccog.com/moravian). It is a static GitHub Pages
+site (https://cccog.github.io/gh-pages/) embedded in the church's Squarespace
+page with an iframe.
 
-## Background
+Each year the church receives the new Moravian Daily Texts as a text file. The
+file is uploaded here, and a GitHub Action turns it into the data the page
+reads.
 
-This project (while currently meeting the need) is still a work in progress. I ([thecodinghyrax](https://github.com/thecodinghyrax)) am not a professional developer, but I do have a keen interest in programming and all things tech. ~~The current version of this project is head and shoulders above the first but still requires some manual intervention to get the text formatted correctly. The goal is to one day run a single script and have either 1. The entire page updated with the new text or 2. Display the errors and allow the user to fix them as the process goes.~~
-Now in version 3, the parser has been rewritten from scratch with the benefit of my personal knowledge growth in Python and as well a fresh approach to the problem. Analyzing many years worth of data has given me a clearer picture of what the edge cases are and as a result, I have rebuilt the parser as a command line application, complete with several tools to query the data and identify problem areas (incorrect line spacing, typos, ect). I have also improved the structure of the JSON file so it eliminates most of the JavaScript parsing that was being done previously. 
+- **Adding a new year:** [HOW-TO-ADD-A-NEW-YEAR.md](HOW-TO-ADD-A-NEW-YEAR.md)
+  (written for non-technical users).
+- **One-time GitHub settings for the account owner:**
+  [ONE-TIME-SETUP.md](ONE-TIME-SETUP.md).
 
-## How it works
-~~Currently we are heavy Windows users and the text is generated on a Mac so the text is first “converted” to be more usable on Windows, it is then converted into a JSON format and then each entry is further parsed to split the information into lists (within the JSON file). Once the data is prepared, it is left on this github repo where the JS file can call on it for the daily information.~~ The command line application has several options to see the shape of the data and potential issues that can be corrected and rechecked on the fly. The parsing steps now can be attempted as one step or individually if problems occur. The strategy now is to first parse the days into lists, then look for and remove known day entries such as Date + verse lines, special day + verse lines, watchword, doctorial text, and prayer lines. All remaining lines are treated as “info” lines. As the lines are removed from the day entries, they are ”tagged” with a name to be used for by the JavaScript and CSS, and an index to keep the original order, followed by the entry text. This is then added to a python dictionary, sorted into the original order and then outputted to a JSON file to be read by the JavaScript. The JavaScript will retrieve each day entry from the JSON file and display in the index.html page. All files are hosted on CCCO’s github pages site and then embedded into their SquareSpace site as an iframe.   
+## How it fits together
 
-## Struggles
+```
+source/<year>.txt      the Daily Texts file exactly as received (never edited by hand)
+        │  tools/daily_texts.py
+        ▼
+data/<year>.json       one entry per day of the year
+data/years.json        list of available years
+        │  fetched by bible.js
+        ▼
+index.html + bible.js + bible.css   the page inside the Squarespace iframe
+```
 
-### 1.	Converting from Mac to Windows
-~~Although the first pass of the parser does a pretty good job of finding and replacing Unicode bits that Windows doesn’t like, there always seem to be a few new ones that slip in from time to time. Currently, I have had to modify the firstpass.py file to add new characters as needed. My hope it that eventually this will become a non-issue as everything will eventually be accounted for.~~ All fixed by using UTF-8 encoding 😊
+- **`tools/daily_texts.py`** reads a source file and writes `data/<year>.json`.
+  It uses only the Python standard library. It works out the year from the
+  dates in the file, so the file name doesn't matter.
+- **`bible.js`** shows the day's text, with Previous/Next buttons, a date
+  search, and the left/right arrow keys. The available years come from
+  `data/years.json`, so it never needs editing for a new year.
+- **`.github/workflows/daily-texts.yml`** runs on every pull request and on
+  pushes to `master` that add a text file. It:
+  1. moves any uploaded `.txt` into `source/<year>.txt`;
+  2. rebuilds all of `data/`;
+  3. runs the tests;
+  4. commits the result;
+  5. on a pull request, posts a plain-language comment (✅ or ❌) with a
+     preview of January 1.
 
-### 2.	Inconsistent formatting
+  If anything fails, nothing is committed, so the live site is never broken by
+  a bad file.
 
-~~The text file we receive is structured pretty well but there are only so many different day formats that I can reasonably account for. Currently, the day must conform to one of 5 different formats based on the number of entries for the day in the JSON. Once the text is parsed, I will usually have to go back and restructure some of the days to conform to the proper format (special holidays tend to be tricky).  I have created a word doc on this repo with a list of changes I had to make manually.~~ Mostly fixed with tools built into the parser that allows for identifying issues and fixing them (if need be) before converting the whole thing into JSON. As the original document is created by humans, there will always be some checking / fixing that needs to be done. 
+The page's HTML (tags, classes, ids, order) must stay the same. The
+Squarespace page around the iframe depends on its look and height, and we
+don't control that page.
 
-### 3.	Manual updating of the JS
+## Working on it locally
 
-~~This is minor, but each year the JS has to be altered to include the next years text. Would love to make this editing part of the parsing scripts.~~ Mostly fixed by including a list of leap years to check against but there is still one value to change(update at the top of the JS file to tell it what the most recent year available is. 
+```sh
+python3 tools/daily_texts.py                    # rebuild data/ from every file in source/
+python3 tools/daily_texts.py --check            # report problems only; writes nothing
+python3 tools/daily_texts.py --check some.txt   # try a new file before uploading it
+python3 -m unittest discover -s tools -v        # run the tests
+python3 -m http.server                          # then open http://localhost:8000/
+```
 
-### 4.	No GUI
+The tests parse every year in `source/`. They also confirm that `data/` is
+exactly what the parser produces, so the published JSON can't drift from its
+source through hand edits.
 
-~~To parse the text file currently, you need to run each python script individually, make adjustments to the text as you go (see #2) and then rerun the scripts to reparse the altered text. This requires a Python 3 environment, CLI skills, file management and detailed knowledge of the scripts. I have started a control script to run all of the separate scripts but more work is needed. I would eventually like to build out a packaged GUI that could be simple to install and use. More work to do.~~ Still no GUI but using it as a more fully featured CLI is acceptable at this point. 
+## How the parser reads a file
 
-## Conclusion 
-This project has a very specific use case but is currently in a workable state. Check out the final results here [Moravian Daily Text](https://cccog.com/moravian).
+The files are written by people and vary from year to year: different headers,
+blank lines between sections in some years and none in others, lines wrapped
+mid-sentence, Mac line breaks, Windows-1252 encoding, and so on. The parser is
+built to take the file **as received**:
 
+- Every day has a date line (`Wednesday, January 1 — Psalm 1`) followed by its
+  readings. These anchor the day, and each date is checked against the
+  calendar.
+- After the readings come the watchword for the day and the doctrinal text.
+  Each one ends with a Bible reference, so a wrapped text is joined line by
+  line until a reference is reached.
+- Then comes the prayer, followed by any footnotes that start with `†` or `*`.
+- Anything between a day's prayer and the next date line belongs to the next
+  day. That includes headings like "Palm Sunday", "Watchword for the week — …",
+  and festival readings (`Ash Wednesday — Joel 2:1-2; …`).
+- Readings are split into separate links. Cross-book ranges
+  (`Romans 16:21–1 Corinthians 1:9`) and "or" (`Luke 19:28-40 or Luke 22:14-23:56`)
+  are kept as written.
+
+**Errors** block publishing: a missing or duplicate day, a wrong weekday, or a
+missing text or prayer. **Warnings** are only listed for a person to look at:
+an unusual reading, a very short prayer, or a heading that looks like a
+sentence.
+
+## JSON format
+
+`data/<year>.json` maps the day of the year (`"1"` to `"366"`) to a list of
+items shown in order:
+
+| Item | Shown as |
+|---|---|
+| `["info", text]` | heading (`h2.info`), or `p.info` if over 45 characters |
+| `["watchO", label, text]` | `h3` label + `p.watchO`, e.g. "Watchword for the week" |
+| `["specialVerse", name, ref, …]` | `h3` name + one linked paragraph per reading |
+| `["dateVerse", date, ref, …]` | `h2.dateVerse` "Daily Text - …", `h3` "Daily Scripture Lessons", linked readings |
+| `["watchD", text]` | `h3.watchD` "Watchword For the Day" + `p.watchD` |
+| `["docT", text]` | `h3.docT` "Doctrinal Text" + `p.docT` |
+| `["prayer", text]` | `h3.prayer` "Prayer" + `p.prayer` |
+
+A text can contain `\n` line breaks, for example a hymn verse in 2016; they are
+shown as `<br>`.
+
+## If the automation doesn't run
+
+- **No comment appears on the pull request:** open the **Actions** tab. If
+  Actions are disabled, or the run failed with a permissions error, the
+  account owner needs to follow [ONE-TIME-SETUP.md](ONE-TIME-SETUP.md).
+- **The run shows ❌:** the comment lists each problem with its date. Usually
+  the source file itself has a mistake, such as a missing day or a typo in a
+  weekday. Fix it on the pull request branch, either by editing the file on
+  GitHub or by uploading a corrected one, and the check runs again. To try a
+  fix locally first, run `python3 tools/daily_texts.py --check path/to/file.txt`.
+- **Manual fallback:** run `python3 tools/daily_texts.py` locally, then commit
+  `source/` and `data/`.
+
+## History
+
+The project was started by [thecodinghyrax](https://github.com/thecodinghyrax).
+Earlier versions used a menu-driven parser and needed the text cleaned up by
+hand each year. The original files are kept in `source/` (2022 and 2026 only
+exist as lightly cleaned copies). All years were rebuilt from these files with
+the current parser.

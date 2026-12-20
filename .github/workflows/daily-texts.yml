@@ -1,0 +1,135 @@
+# Builds the website data whenever a new Daily Texts file is uploaded.
+#
+# The usual way (see HOW-TO-ADD-A-NEW-YEAR.md):
+#   1. Someone uploads the yearly .txt file on GitHub and chooses
+#      "Create a new branch for this commit and start a pull request".
+#   2. This workflow reads the file, moves it to source/<year>.txt, builds
+#      data/<year>.json, adds both to the pull request and posts a comment
+#      saying whether everything looks right.
+#   3. Merging the pull request publishes the new year on the website.
+#
+# If a file is uploaded straight to master instead, the same thing happens and
+# the result is saved to master directly (only if there are no problems).
+
+name: Publish daily texts
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    paths:
+      - "**.txt"
+      - "**.doc"
+      - "**.docx"
+      - "**.rtf"
+      - "**.pages"
+      - "**.pdf"
+      - "tools/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write        # save the built files
+  pull-requests: write   # comment on the pull request
+
+concurrency:
+  group: daily-texts-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Pull requests from forks cannot be written to, so only run for branches in this repository.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the files
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Find the uploaded files
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            base="HEAD~1"
+          fi
+          git diff --name-only --diff-filter=AMR "$base"...HEAD > "$RUNNER_TEMP/changed.txt" || true
+          grep -iE '\.(txt|docx?|rtf|pages|pdf)$' "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/uploads.txt" || true
+          echo "Uploaded files:"; cat "$RUNNER_TEMP/uploads.txt"
+          echo "count=$(wc -l < "$RUNNER_TEMP/uploads.txt")" >> "$GITHUB_OUTPUT"
+
+      - name: Read the daily texts and build the website data
+        id: build
+        run: |
+          mapfile -t uploads < <(grep -iE '\.txt$' "$RUNNER_TEMP/uploads.txt" || true)
+          set +e
+          python3 tools/daily_texts.py --organize --report "$RUNNER_TEMP/report.md" --focus "${uploads[@]}"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Run the checks
+        id: tests
+        if: steps.build.outputs.status == '0'
+        run: python3 -m unittest discover -s tools
+
+      - name: Save the results
+        if: steps.build.outputs.status == '0' && steps.tests.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+          else
+            git commit -m "Build website data from the uploaded Daily Texts file"
+            git push
+          fi
+
+      - name: Write the summary
+        if: always()
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Comment on the pull request
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          (steps.changed.outputs.count != '0' || steps.build.outputs.status != '0')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          OK: ${{ steps.build.outputs.status == '0' && steps.tests.outcome == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            if [ "$OK" = "true" ]; then
+              echo "## ✅ Ready to publish"
+              echo
+              cat "$RUNNER_TEMP/report.md"
+              echo
+              echo "**What to do next:** scroll to the bottom of this page, click the green **Merge pull request** button, then **Confirm merge**. The website will show the new year within about 10 minutes."
+            else
+              echo "## ❌ Not ready to publish yet"
+              echo
+              echo "Nothing has been published and the website has not changed."
+              echo
+              cat "$RUNNER_TEMP/report.md" 2>/dev/null
+              echo
+              echo "**What to do next:** please send the link to this page to your web helper. They can see exactly what needs fixing. ([technical details]($RUN_URL))"
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Stop if there were problems
+        if: steps.build.outputs.status != '0' || steps.tests.outcome == 'failure'
+        run: exit 1

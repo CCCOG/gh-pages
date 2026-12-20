@@ -1,296 +1,268 @@
-const finalYear = 2026 // Update this value after every new year is added !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-const leapYears = [2016, 2020, 2024, 2028, 2032];
+// Moravian Daily Texts page (shown on cccog.com/moravian inside an iframe).
+//
+// Nothing in this file needs to change when a new year is added: the list of
+// available years comes from data/years.json, which is rebuilt automatically
+// together with data/<year>.json. See README.md.
+//
+// The HTML this builds (tags, classes, ids, order) is the same as it has always
+// been, so the page keeps its look inside the church website.
 
+(function () {
+    "use strict";
 
-//This sets the value of the day to today's "Day number"(current day number)
-var today = new Date()
-var todayString = new Date().toISOString().substring(0, 10);
-console.log("The current day is: "+today);
-var day = Math.ceil((today - new Date(today.getFullYear(), 0, 1)) / 86400000);
-var year = today.getFullYear();
+    var DATA_DIR = "data/";
+    var BIBLE_LINK = "https://www.biblegateway.com/passage/?search=";
+    var BIBLE_VERSION = "NIV";
 
+    var availableYears = [];   // e.g. [2016, 2017, ...]
+    var yearCache = {};        // year -> Promise of that year's data
+    var current = null;        // the Date being shown (local time, midnight)
 
-//This will hold the default day and year values. It can also be updated from the 
-// functions in the next and previous buttons. (State)
-var defaults = {
-    year : year,
-    day : day,
-    todayString : todayString
-}
+    // ---- dates ---------------------------------------------------------
 
-// This is the request function. This will pull in the data from github with a file name that
-// matches final<year>.json
-function getJsonFile(textYear){
-    var requestURL = "https://raw.githubusercontent.com/CCCOG/gh-pages/master/" + textYear + ".json"
-    // var requestURL = "https://raw.githubusercontent.com/thecodinghyrax/Bible_page_update_v3/major-change-for-index/" + textYear + ".json"
-    var request = new XMLHttpRequest();
-    request.open('GET', requestURL)
-    request.responseType = 'json';
-    request.send();
-    return request
-}
-
-
-// This creates a link from the supplied verse. Assmuptions - They will always want the NIV translation.
-function createLink(verse){
-    var gatewayLinkMain = "https://www.biblegateway.com/passage/?search=";
-      link = gatewayLinkMain + verse + "&version=NIV";
-    return link
-}
-
-// Creates an HTML line for specialVerses or dateVerse line
-function verses(line){
-    var lineClass = line.shift()
-    var line2 = document.createElement("h3");
-
-    if (lineClass === "dateVerse"){
-        var line1 = document.createElement("h2");
-        line1.className = lineClass;
-        line1.innerHTML = "Daily Text - " + line.shift();
-        document.querySelector("body").appendChild(line1);
-        line2.innerHTML = "Daily Scripture Lessons";
-    } else {
-        line2.innerHTML = line.shift();
+    function startOfDay(date) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate());
     }
-    document.querySelector("body").appendChild(line2);
 
-    for (var i = 0; i < line.length; i++){
-        var para = document.createElement("p");
-        var span = document.createElement("span");
-        var anchor = document.createElement("a");
-        var text = document.createTextNode(line[i]);
-        var tab = document.createTextNode("\t\t");
-        anchor.appendChild(text);
-        anchor.setAttribute("href", createLink(line[i]));
-        anchor.setAttribute("target", "_blank");
-        span.appendChild(anchor);
-        para.appendChild(span);
-        para.appendChild(tab);
-        document.querySelector("body").appendChild(para);
+    function addDays(date, days) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
     }
-}
 
-function infoLine(line){
-    var lineClass = line.shift();
-    if (line[0].length > 45){
-        var line1 = document.createElement("p");
-        console.log("The line.length is: " + line[0].length);
-    line1.innerHTML = line.shift() + "<br/>";
-    } else {
-        var line1 = document.createElement("h2");
-    line1.innerHTML = line.shift();
+    function dayOfYear(date) {
+        var jan1 = new Date(date.getFullYear(), 0, 1);
+        return Math.round((startOfDay(date) - jan1) / 86400000) + 1;
     }
-    line1.className = lineClass;
-    document.querySelector("body").appendChild(line1);
-}
 
-function watchO(line){
-    var lineClass = line.shift();
+    // yyyy-mm-dd in local time (toISOString would use UTC and be a day off in the evening)
+    function toInputValue(date) {
+        var m = String(date.getMonth() + 1).padStart(2, "0");
+        var d = String(date.getDate()).padStart(2, "0");
+        return date.getFullYear() + "-" + m + "-" + d;
+    }
 
-    var watchWordOtherList = line[0].split("\u2014");
-    var line1 = document.createElement('h3');
-    line1.innerHTML = watchWordOtherList[0].trim();
-    document.querySelector("body").appendChild(line1);
-    var line2 = document.createElement("p");
-    line2.innerHTML = watchWordOtherList[1].trim();
-    line2.className = lineClass;
-    document.querySelector("body").appendChild(line2);
-}
+    function fromInputValue(value) {
+        var parts = (value || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
 
-function watchD(line){
-    var lineClass = line.shift();
-    var line1 = document.createElement("h3");
-    line1.className = lineClass;
-    line1.innerHTML = "Watchword For the Day";
-    document.querySelector("body").appendChild(line1);
-    var line2 = document.createElement("p");
-    line2.className = lineClass;
-    line2.innerHTML = line.shift();
-    document.querySelector("body").appendChild(line2);
-}
+    function firstDay() { return new Date(availableYears[0], 0, 1); }
+    function lastDay() { return new Date(availableYears[availableYears.length - 1], 11, 31); }
 
-function docT(line){
-    var lineClass = line.shift();
-    var line1 = document.createElement("h3");
-    line1.className = lineClass;
-    line1.innerHTML = "Doctrinal Text";
-    document.querySelector("body").appendChild(line1);
-    var line2 = document.createElement("p");
-    line2.className = lineClass;
-    line2.innerHTML = line.shift();
-    document.querySelector("body").appendChild(line2);
-}
+    function isAvailable(date) {
+        return availableYears.indexOf(date.getFullYear()) !== -1;
+    }
 
-function prayer(line){
-    var lineClass = line.shift();
-    var line1 = document.createElement("h3");
-    line1.className = lineClass;
-    line1.innerHTML = "Prayer";
-    document.querySelector("body").appendChild(line1);
-    var line2 = document.createElement("p");
-    line2.className = lineClass;
-    line2.innerHTML = line.shift();
-    document.querySelector("body").appendChild(line2);
-}
+    // ---- data ----------------------------------------------------------
 
-// Test function for displaying day data
-function dayDisplay(currentDayEntry) {
-    //This is a reset of the body
-    var body = document.querySelector("body");
-    body.innerHTML = '';
+    function getJson(url) {
+        return fetch(url).then(function (response) {
+            if (!response.ok) throw new Error(url + " returned " + response.status);
+            return response.json();
+        });
+    }
 
-    currentDayEntry.forEach(line => {
-        if (line[0] === "dateVerse" || line[0] === "specialVerse") {
-            verses(line);
-        } else if (line[0] === "info"){
-            infoLine(line);
-        } else if (line[0] === "watchO"){
-            watchO(line);
-        } else if (line[0] === "watchD"){
-            watchD(line);
-        } else if (line[0] === "docT"){
-            docT(line);
-        } else if (line[0] === "prayer"){
-            prayer(line);
-        } 
-    });
-}
+    function loadYear(year) {
+        if (!yearCache[year]) {
+            yearCache[year] = getJson(DATA_DIR + year + ".json").catch(function (err) {
+                delete yearCache[year];   // allow a retry later
+                throw err;
+            });
+        }
+        return yearCache[year];
+    }
 
-function main(mainYear){
+    // ---- building the page ---------------------------------------------
 
-var request = getJsonFile(mainYear);
+    function add(tag, text, className) {
+        var el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) appendText(el, text);
+        document.body.appendChild(el);
+        return el;
+    }
 
+    // Text may contain line breaks (hymn verses); show them as <br>.
+    function appendText(el, text) {
+        String(text).split("\n").forEach(function (line, i) {
+            if (i > 0) el.appendChild(document.createElement("br"));
+            el.appendChild(document.createTextNode(line));
+        });
+    }
 
-//This is where all the functions are called after the JSON is requested and loaded
-request.onload = function() {
-    
-    // Main function handles all other function calls. 
-    // This will be called after the "next", "previous"and/or "search" buttons are clicked
-    var data = request.response;
-    dayDisplay(data[defaults.day]);
-    console.log("The current year is: " + defaults.year);
+    function bibleLink(reference) {
+        var search = reference
+            .replace(/[\u2013\u2014]/g, "-")   // en/em dashes
+            .replace(/\s+or\s+/g, "; ")
+            .replace(/[†*]/g, "");
+        return BIBLE_LINK + encodeURIComponent(search) + "&version=" + BIBLE_VERSION;
+    }
 
-    // This is creating the buttons and adding them to the HTML
-    var div = document.createElement("div");
-    var buttonPrevious = document.createElement("button");
-    buttonPrevious.setAttribute("id", "previous");
-    buttonPrevious.innerHTML = "Previous";
+    function readings(references) {
+        references.forEach(function (reference) {
+            var para = document.createElement("p");
+            var span = document.createElement("span");
+            var anchor = document.createElement("a");
+            anchor.textContent = reference;
+            anchor.setAttribute("href", bibleLink(reference));
+            anchor.setAttribute("target", "_blank");
+            anchor.setAttribute("rel", "noopener");
+            span.appendChild(anchor);
+            para.appendChild(span);
+            para.appendChild(document.createTextNode("\t\t"));
+            document.body.appendChild(para);
+        });
+    }
 
-    var buttonNext = document.createElement("button");
-    buttonNext.setAttribute("id", "next");
-    buttonNext.innerHTML = "Next";
-    var inputField = document.createElement("input");
-    inputField.setAttribute("id", "input");
-    inputField.setAttribute("type", "date");
-    inputField.setAttribute("value", defaults.todayString);
-    inputField.setAttribute("min", "2016-01-01");
-    var lastDayOfThisYear = new Date(finalYear, 11, 31).toISOString().substring(0, 10);
-    inputField.setAttribute("max", lastDayOfThisYear);
-
-    var searchButton = document.createElement("button");
-    searchButton.setAttribute("id", "search");
-    searchButton.innerHTML = "Search";
-    div.appendChild(buttonPrevious);
-    div.appendChild(buttonNext);
-    div.appendChild(inputField);
-    div.appendChild(searchButton);
-    document.querySelector("body").appendChild(div);
-    
-
-    //Hides the previous button if date entry is not found (null) This would happen if you were at the first entry
-    if (defaults.day <= 1 && defaults.year <= 2016){
-        document.getElementById("previous").style.visibility = "hidden";
-    } else {
-        document.getElementById("previous").style.visibility = "visible";
+    var render = {
+        dateVerse: function (item) {
+            add("h2", "Daily Text - " + item[1], "dateVerse");
+            add("h3", "Daily Scripture Lessons");
+            readings(item.slice(2));
+        },
+        specialVerse: function (item) {
+            add("h3", item[1]);
+            readings(item.slice(2));
+        },
+        info: function (item) {
+            if (item[1].length > 45) {
+                var p = add("p", item[1], "info");
+                p.appendChild(document.createElement("br"));
+            } else {
+                add("h2", item[1], "info");
+            }
+        },
+        watchO: function (item) {
+            add("h3", item[1]);
+            add("p", item[2], "watchO");
+        },
+        watchD: function (item) {
+            add("h3", "Watchword For the Day", "watchD");
+            add("p", item[1], "watchD");
+        },
+        docT: function (item) {
+            add("h3", "Doctrinal Text", "docT");
+            add("p", item[1], "docT");
+        },
+        prayer: function (item) {
+            add("h3", "Prayer", "prayer");
+            add("p", item[1], "prayer");
+        }
     };
 
-    //Hides the next button if current day is the last day in the last JSON file
-    if ((defaults.year === finalYear && leapYears.includes(year) && defaults.day >= 366) || (defaults.year === finalYear && defaults.day >= 365)){
-        document.getElementById("next").style.visibility = "hidden";
-    } else {
-        document.getElementById("next").style.visibility = "visible";
-    };
-    
-    // Defines the function to advance to the next day entry 
-    function next() {
-        // What to do if its the last day of a non-leap year and not the current year
-        if (defaults.day === 365 && defaults.year != finalYear && !leapYears.includes(defaults.year)){
-            defaults.year += 1;
-            defaults.day = 1
-            // What to do if it's on the last day of a leap year and not the current year
-        } else if (defaults.day === 366 && defaults.year != finalYear){
-            defaults.year += 1;
-            defaults.day = 1;
-            // What to do if it's the last day of the current year
-        } else if ( defaults.year === finalYear && (defaults.day === 365 && !leapYears.includes(defaults.year)) || (defaults.day === 366 && leapYears.includes(defaults.year)) ) {
-            console.log("End of the year. Do nothing when the Next button is clicked!");
-            console.log("defaults.year: " + defaults.year)
-            console.log("finalYear: " + finalYear)
-        } else {
-            defaults.day += 1;
-        }
-        main(defaults.year);
-    };
+    function controls() {
+        var div = document.createElement("div");
 
-    // Defines the function to advance to the previous day entry
-    function previous() {
-        // What to do if the previous year is not 2016 and the previous year is not a leapyear
-        if (defaults.day === 1 && !leapYears.includes((defaults.year - 1)) && defaults.year >= 2017){
-            defaults.year -= 1;
-            defaults.day = 365;
-        } else if (defaults.day === 1 && leapYears.includes((defaults.year - 1)) && defaults.year >= 2017){
-            defaults.year -= 1;
-            defaults.day = 366; //defaults.year is a leap year
-        } else if (defaults.day === 1 && defaults.year === 2016){  
-            console.log("Do nothing as this is the first day of the first year we have data for (2016)");
-        } else {
-            defaults.day -= 1;
-        }
-        main(defaults.year); 
-        };
-    
-    // Defines the function to handle a search for a spicific day
-    function daySearch(){
-        var s = document.getElementById("search").focus();
-        var x = document.getElementById("input")
-        var searchInput = x.value;
-        console.log("Here is what is returned from the date input : ");
-        console.log(searchInput);
-        var inputList = searchInput.split("-");
-        defaults.year = Number(inputList[0]);
-        console.log("The year after searching is : " + defaults.year);
-        var searchDay = new Date(defaults.year, (inputList[1] - 1), inputList[2]);
-        var searchDayOfTheYear = Math.ceil((searchDay - new Date(inputList[0], 0, 0)) / 86400000);
-        defaults.day = searchDayOfTheYear;
-        console.log("The defaults.day value after serching is : " + defaults.day);
-        
-        main(defaults.year); 
-        };
+        var previous = document.createElement("button");
+        previous.id = "previous";
+        previous.textContent = "Previous";
+        previous.onclick = function () { go(addDays(current, -1)); };
 
-    document.getElementById('next').onclick = next;
-    document.getElementById('previous').onclick = previous;
-    document.getElementById("search").onclick = daySearch;
+        var next = document.createElement("button");
+        next.id = "next";
+        next.textContent = "Next";
+        next.onclick = function () { go(addDays(current, 1)); };
 
-    document.body.addEventListener("keyup", function(event) {
-        if (event.code === "ArrowRight") {            
-            event.preventDefault();
-            this.outerHTML = this.outerHTML; //This is needed to "Reset"the body element to prevent every action from doubling every time its activated. 
-            next();
-        } 
-        if (event.code === "ArrowLeft"){
-            event.preventDefault();
-            this.outerHTML = this.outerHTML; //This is needed to "Reset"the body element to prevent every action from doubling every time its activated. 
-            previous();
+        var input = document.createElement("input");
+        input.id = "input";
+        input.type = "date";
+        input.value = toInputValue(current);
+        input.min = toInputValue(firstDay());
+        input.max = toInputValue(lastDay());
+
+        var search = document.createElement("button");
+        search.id = "search";
+        search.textContent = "Search";
+        search.onclick = searchDate;
+
+        previous.style.visibility = current > firstDay() ? "visible" : "hidden";
+        next.style.visibility = current < lastDay() ? "visible" : "hidden";
+
+        div.appendChild(previous);
+        div.appendChild(next);
+        div.appendChild(input);
+        div.appendChild(search);
+        document.body.appendChild(div);
+    }
+
+    function showDay(entries) {
+        document.body.innerHTML = "";
+        (entries || []).forEach(function (item) {
+            if (render[item[0]]) render[item[0]](item);
+        });
+        controls();
+    }
+
+    function showMessage(text) {
+        document.body.innerHTML = "";
+        add("p", text);
+        controls();
+    }
+
+    // ---- navigation ----------------------------------------------------
+
+    function go(date) {
+        if (!availableYears.length) return;
+        date = startOfDay(date);
+        if (date < firstDay()) date = firstDay();
+        if (date > lastDay()) date = lastDay();
+        show(date);
+    }
+
+    function show(date) {
+        current = date;
+        if (!isAvailable(date)) {
+            showMessage("The daily texts for " + date.getFullYear() + " have not been added yet.");
+            return;
         }
-        if (event.code === "Enter" || event.code === "NumpadEnter"){
+        loadYear(date.getFullYear()).then(function (data) {
+            if (current !== date) return;   // the user has already moved on
+            var entries = data[String(dayOfYear(date))];
+            if (entries) showDay(entries);
+            else showMessage("There is no daily text for this day.");
+        }).catch(function (err) {
+            console.error(err);
+            if (current === date) showMessage("Sorry, the daily text could not be loaded. Please try again later.");
+        });
+    }
+
+    function searchDate() {
+        var input = document.getElementById("input");
+        var date = input && fromInputValue(input.value);
+        if (date) go(date);
+    }
+
+    document.addEventListener("keyup", function (event) {
+        if (event.target && event.target.id === "input" && event.code !== "Enter" && event.code !== "NumpadEnter") {
+            return;   // let the arrow keys work inside the date box
+        }
+        if (event.code === "ArrowRight") {
             event.preventDefault();
-            daySearch();
+            go(addDays(current, 1));
+        } else if (event.code === "ArrowLeft") {
+            event.preventDefault();
+            go(addDays(current, -1));
+        } else if (event.code === "Enter" || event.code === "NumpadEnter") {
+            event.preventDefault();
+            searchDate();
         }
     });
 
-  
-};// onload()
-    
-};// main()
+    function start() {
+        getJson(DATA_DIR + "years.json").then(function (index) {
+            availableYears = index.years.slice().sort(function (a, b) { return a - b; });
+            // Today is shown even when its year has not been added yet (with a message),
+            // so that nobody is quietly shown an old day.
+            show(startOfDay(new Date()));
+        }).catch(function (err) {
+            console.error(err);
+            document.body.textContent = "Sorry, the daily text could not be loaded. Please try again later.";
+        });
+    }
 
-main(defaults.year);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start);
+    } else {
+        start();
+    }
+})();

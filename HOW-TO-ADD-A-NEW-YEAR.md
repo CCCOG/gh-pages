@@ -67,6 +67,40 @@ email it to your web helper. The page shows them exactly what needs fixing.
 
 ---
 
+## Fixing a mistake
+
+You can fix mistakes at any time, even after the year has been published, and
+as many times as you need. Each fix goes through the same check, so a fix
+can't break the website. Use whichever of these two ways is easier.
+
+> Before you start a fix, finish any earlier upload that is still waiting
+> (merge it, or click **Close pull request** at the bottom of its page), so
+> that the two don't get mixed up.
+
+### Way 1: Upload a corrected file
+
+If you are sent a corrected file, or you corrected the file yourself, follow
+**Steps 1 to 5** above with the new file. It replaces the earlier file for that
+year, and when you merge it the website updates.
+
+### Way 2: Fix a small typo directly on GitHub
+
+Good for a word or two, such as a misspelling in a prayer.
+
+1. Go to **https://github.com/CCCOG/gh-pages**, sign in, and click the
+   **source** folder.
+2. Click the file for the year, for example **2027.txt**.
+3. Click the **pencil** icon (✏️) at the top right of the file to edit it.
+4. Find the mistake. Press **Ctrl+F** (or **⌘+F** on a Mac) to search for a
+   few words near it. Correct it, and change nothing else.
+5. Click the green **Commit changes…** button. In the box that opens, choose
+   **Create a new branch for this commit and start a pull request**, then click
+   **Propose changes**.
+6. Continue from **Step 4, part 3** above: click **Create pull request**, wait
+   for the ✅ comment, then **Merge pull request** → **Confirm merge**.
+
+---
+
 ## Questions
 
 **Can I do this in December, before the new year starts?**
@@ -77,10 +111,6 @@ the new year by itself on January 1.
 That's OK. The file is still checked and published automatically if
 everything is fine. If there is a problem, GitHub emails you, and the website
 keeps working as before. Forward that email to your web helper.
-
-**A corrected file was sent later in the year. What do I do?**
-Follow exactly the same steps with the corrected file. It replaces the earlier
-one for that year.
 
 **Do I need to rename the file?**
 No. Any name is fine, for example "DT2027 no hymns for posting.txt".

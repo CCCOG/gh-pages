@@ -90,24 +90,63 @@
         });
     }
 
+    // Translations marked in the texts that BibleGateway has (others open in NIV).
+    var VERSIONS = {
+        NIV: "NIV", NKJV: "NKJV", KJV: "KJV", GNT: "GNT", NASB: "NASB", NASB1995: "NASB1995",
+        ERV: "ERV", ESV: "ESV", NLT: "NLT", NRSV: "NRSVUE", NRSVUE: "NRSVUE", CEB: "CEB",
+        RSV: "RSV", MSG: "MSG", AMP: "AMP", CEV: "CEV", TLB: "TLB", PHILLIPS: "PHILLIPS"
+    };
+    // Spelling mistakes that have appeared in the files.
+    var BOOK_FIXES = { Hebrew: "Hebrews", Habbakuk: "Habakkuk" };
+
+    // "Psalm 91:4 NKJV" -> link to Psalm 91:4 in the NKJV; "Luke 1 or Luke 2" -> both passages.
     function bibleLink(reference) {
+        var version = BIBLE_VERSION;
         var search = reference
+            .replace(/\s*\((?:adapted|alt\.?|paraphrased?)\)\s*$/i, "")
+            .replace(/\s*\(?([A-Z]{2,6}(?:ue)?\d{0,4})(?:\/[A-Za-z\d]+)*\)?\s*$/, function (all, code) {
+                var known = VERSIONS[code.toUpperCase()];
+                if (known) version = known;
+                return "";
+            })
             .replace(/[\u2013\u2014]/g, "-")   // en/em dashes
             .replace(/\s+or\s+/g, "; ")
-            .replace(/[†*]/g, "");
-        return BIBLE_LINK + encodeURIComponent(search) + "&version=" + BIBLE_VERSION;
+            .replace(/[†*]/g, "")
+            .replace(/\b(Hebrew|Habbakuk)\b(?= \d)/g, function (word) { return BOOK_FIXES[word]; });
+        return BIBLE_LINK + encodeURIComponent(search.trim()) + "&version=" + version;
+    }
+
+    function linkTo(reference) {
+        var anchor = document.createElement("a");
+        anchor.textContent = reference;
+        anchor.setAttribute("href", bibleLink(reference));
+        anchor.setAttribute("target", "_blank");
+        anchor.setAttribute("rel", "noopener");
+        return anchor;
+    }
+
+    // A paragraph of text whose closing Bible reference is a link.
+    function addText(className, text, reference) {
+        var p = document.createElement("p");
+        p.className = className;
+        var firstLineEnd = text.indexOf("\n") === -1 ? text.length : text.indexOf("\n");
+        var at = reference ? text.lastIndexOf(reference, firstLineEnd - reference.length) : -1;
+        if (at === -1) {
+            appendText(p, text);
+        } else {
+            appendText(p, text.slice(0, at));
+            p.appendChild(linkTo(reference));
+            appendText(p, text.slice(at + reference.length));
+        }
+        document.body.appendChild(p);
+        return p;
     }
 
     function readings(references) {
         references.forEach(function (reference) {
             var para = document.createElement("p");
             var span = document.createElement("span");
-            var anchor = document.createElement("a");
-            anchor.textContent = reference;
-            anchor.setAttribute("href", bibleLink(reference));
-            anchor.setAttribute("target", "_blank");
-            anchor.setAttribute("rel", "noopener");
-            span.appendChild(anchor);
+            span.appendChild(linkTo(reference));
             para.appendChild(span);
             para.appendChild(document.createTextNode("\t\t"));
             document.body.appendChild(para);
@@ -134,15 +173,15 @@
         },
         watchO: function (item) {
             add("h3", item[1]);
-            add("p", item[2], "watchO");
+            addText("watchO", item[2], item[3]);
         },
         watchD: function (item) {
             add("h3", "Watchword For the Day", "watchD");
-            add("p", item[1], "watchD");
+            addText("watchD", item[1], item[2]);
         },
         docT: function (item) {
             add("h3", "Doctrinal Text", "docT");
-            add("p", item[1], "docT");
+            addText("docT", item[1], item[2]);
         },
         prayer: function (item) {
             add("h3", "Prayer", "prayer");

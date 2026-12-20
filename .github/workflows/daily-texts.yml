@@ -125,7 +125,7 @@ jobs:
               echo
               cat "$RUNNER_TEMP/report.md" 2>/dev/null
               echo
-              echo "**What to do next:** please send the link to this page to your web helper. They can see exactly what needs fixing. ([technical details]($RUN_URL))"
+              echo "**What to do next:** if you have a corrected file, click **Close pull request** at the bottom of this page and upload the corrected file the same way as before. Otherwise, send the link to this page to your web helper. They can see exactly what needs fixing. ([technical details]($RUN_URL))"
             fi
           } > "$RUNNER_TEMP/comment.md"
           gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"

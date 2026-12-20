@@ -80,7 +80,8 @@ built to take the file **as received**:
 - Anything between a day's prayer and the next date line belongs to the next
   day. That includes headings like "Palm Sunday", "Watchword for the week — …",
   and festival readings (`Ash Wednesday — Joel 2:1-2; …`).
-- Readings are split into separate links. Cross-book ranges
+- Every reading, and the reference at the end of every text, becomes a
+  BibleGateway link. Readings are split into separate links. Cross-book ranges
   (`Romans 16:21–1 Corinthians 1:9`) and "or" (`Luke 19:28-40 or Luke 22:14-23:56`)
   are kept as written.
 
@@ -97,12 +98,18 @@ items shown in order:
 | Item | Shown as |
 |---|---|
 | `["info", text]` | heading (`h2.info`), or `p.info` if over 45 characters |
-| `["watchO", label, text]` | `h3` label + `p.watchO`, e.g. "Watchword for the week" |
+| `["watchO", label, text, ref]` | `h3` label + `p.watchO`, e.g. "Watchword for the week" |
 | `["specialVerse", name, ref, …]` | `h3` name + one linked paragraph per reading |
 | `["dateVerse", date, ref, …]` | `h2.dateVerse` "Daily Text - …", `h3` "Daily Scripture Lessons", linked readings |
-| `["watchD", text]` | `h3.watchD` "Watchword For the Day" + `p.watchD` |
-| `["docT", text]` | `h3.docT` "Doctrinal Text" + `p.docT` |
+| `["watchD", text, ref]` | `h3.watchD` "Watchword For the Day" + `p.watchD` |
+| `["docT", text, ref]` | `h3.docT` "Doctrinal Text" + `p.docT` |
 | `["prayer", text]` | `h3.prayer` "Prayer" + `p.prayer` |
+
+`ref` is the Bible reference a text ends with, exactly as it appears in the
+text (for example `Psalm 91:4 NKJV`). The page makes that part of the text a
+BibleGateway link. The link opens in the translation the text names, or NIV
+if it names none, the same as the readings. `ref` is left out if a text has no
+reference.
 
 A text can contain `\n` line breaks, for example a hymn verse in 2016; they are
 shown as `<br>`.

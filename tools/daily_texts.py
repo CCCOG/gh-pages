@@ -39,11 +39,15 @@ JSON format (data/<year>.json)
     {"1": [[kind, ...], ...], "2": ..., ...}   keys are the day of the year
 
     ["info", text]                       a heading or footnote
-    ["watchO", label, text]              e.g. "Watchword for the week", "..."
+    ["watchO", label, text, ref]         e.g. "Watchword for the week", "...", "Psalm 1:1"
     ["specialVerse", name, ref, ref...]  readings for a festival or holy day
     ["dateVerse", date, ref, ref...]     e.g. "Wednesday, January 1", "Psalm 1", ...
-    ["watchD", text]                     watchword for the day
-    ["docT", text]                       doctrinal text
+    ["watchD", text, ref]                watchword for the day
+    ["docT", text, ref]                  doctrinal text
+
+    `ref` is the Bible reference the text ends with, exactly as it appears in the text
+    (e.g. "Psalm 91:4 NKJV"); the page turns it into a link. It is left out when a text
+    has no reference.
     ["prayer", text]
 """
 
@@ -80,6 +84,7 @@ _BOOKS = [
     "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "Galatians", "Ephesians",
     "Philippians", "Colossians", "Titus", "Philemon", "Hebrews", "James", "Jude",
     "Revelation", "Tobit", "Judith", "Wisdom of Solomon", "Wisdom", "Sirach", "Baruch",
+    "Hebrew", "Habbakuk",   # misspellings that have appeared in the files (bible.js corrects the links)
 ]
 # (The number is optional so that a typo such as "Kings 22:29–53" for "1 Kings" is still read.)
 BOOK = (r"(?:(?:[1-3] ?)?(?:" + "|".join(_NUMBERED_BOOKS) + r")|(?:"
@@ -95,7 +100,8 @@ REF = rf"(?:{BOOK}\.? {_CV}|{_ONE_CHAPTER}(?![\w:]))"
 REF_RE = re.compile(rf"^{REF}(?: {TRANSLATIONS})?$")
 # A text "ends with a reference" when its last words are e.g. "Psalm 91:4 NKJV".
 ENDS_WITH_REF_RE = re.compile(
-    rf"(?:^|[\s\"“”’'.,;:!?)\]—–-]){REF}(?:\s*\(?{TRANSLATIONS}(?:/{TRANSLATIONS})*\)?)?(?:\s*\((?:adapted|alt\.?|paraphrased?)\))?[\s*†‡.]*$")
+    rf"(?:^|[\s\"“”’'.,;:!?)\]—–-])(?P<ref>{REF}(?:\s*\(?{TRANSLATIONS}(?:/{TRANSLATIONS})*\)?)?"
+    rf"(?:\s*\((?:adapted|alt\.?|paraphrased?)\))?)[\s*†‡.]*$")
 _NUM = "|".join(_NUMBERED_BOOKS)
 _UNNUMBERED = "|".join(sorted(_BOOKS, key=len, reverse=True))
 _BOOK_START_RE = re.compile(
@@ -113,6 +119,22 @@ _BOOK_START_RE = re.compile(
 
 def ends_with_reference(text: str) -> bool:
     return bool(ENDS_WITH_REF_RE.search(text.strip()))
+
+
+def trailing_reference(text: str) -> str:
+    """The Bible reference a text ends with, exactly as written ("" if none).
+
+    'Do not fear. Joshua 8:1' -> 'Joshua 8:1'; '... Psalm 91:4 NKJV' -> 'Psalm 91:4 NKJV'.
+    For a text followed by a hymn verse, the reference ends the first line.
+    """
+    m = ENDS_WITH_REF_RE.search(text.split("\n")[0].strip())
+    return m.group("ref") if m else ""
+
+
+def with_reference(item: list[str]) -> list[str]:
+    """Add the text's reference as the last element, so the page can make it a link."""
+    ref = trailing_reference(item[-1])
+    return item + [ref] if ref else item
 
 
 def split_references(text: str) -> list[str]:
@@ -430,14 +452,14 @@ def _preamble_items(cur: _Cursor, problems: list[Problem], where: str) -> list[l
             text = cur.take_until_reference(line)
             m = WATCHWORD_RE.match(text)
             if m:
-                items.append(["watchO", m.group("label").strip(), m.group("text").strip()])
+                items.append(with_reference(["watchO", m.group("label").strip(), m.group("text").strip()]))
             else:
                 items.append(["info", text])
                 problems.append(Problem("warning", where, f"Could not split this watchword: “{text}”"))
         elif (sh := special_header(line)):
             items.append(["specialVerse", sh[0]] + cur.take_reference_lines(sh[1]))
         elif (tw := titled_watchword(line)):
-            items.append(["watchO", tw[0], tw[1]])
+            items.append(with_reference(["watchO", tw[0], tw[1]]))
         elif FOOTNOTE_RE.match(line):
             items.append(["info", cur.take_paragraph(line, sentence_rule=False)])
         else:
@@ -487,7 +509,8 @@ def parse_file(path: Path) -> ParseResult:
             else:
                 text = cur.take_until_reference(line)
                 m = WATCHWORD_RE.match(text)
-                pd.items.append(["watchO", m.group("label").strip(), m.group("text").strip()] if m else ["info", text])
+                pd.items.append(with_reference(["watchO", m.group("label").strip(), m.group("text").strip()])
+                                if m else ["info", text])
 
         for kind in ("watchD", "docT"):
             line = cur.take()
@@ -499,7 +522,7 @@ def parse_file(path: Path) -> ParseResult:
             text = cur.take_until_reference(line)
             if (verse := cur.take_hymn_verse()):
                 text += "\n\n" + verse
-            pd.items.append([kind, text])
+            pd.items.append(with_reference([kind, text]))
             if not ends_with_reference(text.split("\n")[0]):
                 problems.append(Problem("warning", where,
                                         f"The {_NAMES[kind]} does not end with a Bible reference: “{text[:100]}”"))

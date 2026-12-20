@@ -133,6 +133,25 @@ class References(unittest.TestCase):
             with self.subTest(text):
                 self.assertFalse(dtx.ends_with_reference(text))
 
+    def test_every_text_carries_its_reference_for_the_link(self):
+        for path in sorted((REPO / "source").glob("*.txt")):
+            for items in dtx.parse_file(path).days.values():
+                for it in items:
+                    if it[0] in ("watchD", "docT", "watchO"):
+                        with self.subTest(year=path.stem, text=it[-1][-60:]):
+                            ref, text = it[-1], it[-2]
+                            self.assertTrue(dtx.REF_RE.match(ref.split(" (")[0]) or "(" in ref, ref)
+                            self.assertIn(ref, text.split("\n")[0])
+
+    def test_trailing_reference(self):
+        cases = {"Do not fear. Joshua 8:1": "Joshua 8:1",
+                 "the Lord. Psalm 91:4 NKJV": "Psalm 91:4 NKJV",
+                 "living in us.2 Timothy 1:14": "2 Timothy 1:14",
+                 "Help us. Amen.": ""}
+        for text, ref in cases.items():
+            with self.subTest(text):
+                self.assertEqual(dtx.trailing_reference(text), ref)
+
     def test_date_lines(self):
         self.assertEqual(dtx.parse_date_line("Wednesday, January 1 — Psalm 1"),
                          ("Wednesday", 1, 1, "Psalm 1", ""))
@@ -174,9 +193,11 @@ class Layouts(unittest.TestCase):
         day = result.days[13]
         self.assertEqual(day[0], ["info", "Second Sunday after Epiphany"])
         self.assertEqual(day[1], ["watchO", "Watchword for the week",
-                                  "Jesus said, “Those who find their life will lose it.” Matthew 10:39"])
+                                  "Jesus said, “Those who find their life will lose it.” Matthew 10:39",
+                                  "Matthew 10:39"])
         self.assertEqual(day[3], ["watchD", "Give generously to your needy brother and do so without "
-                                            "a grudging heart. Deuteronomy 15:10 NIV"])
+                                            "a grudging heart. Deuteronomy 15:10 NIV",
+                                  "Deuteronomy 15:10 NIV"])
         self.assertEqual(day[5], ["prayer", "God of glory, we place our trust in you. In Jesus’ name, we pray. Amen."])
         self.assertEqual(day[6][0], "info")
         self.assertTrue(day[6][1].endswith("onto a second line."))
@@ -231,6 +252,19 @@ class Uploads(unittest.TestCase):
             self.assertFalse((repo / "DT2027 no hymns for posting.txt").exists())
             self.assertEqual(len(problems), 1)
             self.assertIn("Plain Text", problems[0][1])
+
+    def test_corrected_upload_replaces_the_earlier_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "source").mkdir()
+            (repo / "source" / "2027.txt").write_text(make_year(2027), encoding="utf-8")
+            corrected = make_year(2027).replace("lead us today", "guide us today", 1)
+            (repo / "source" / "DT2027 corrected.txt").write_text(corrected, encoding="utf-8")
+            moved, problems = dtx.organize_uploads(repo)
+            self.assertEqual((moved, problems), ([repo / "source" / "2027.txt"], []))
+            self.assertEqual(sorted(p.name for p in (repo / "source").iterdir()), ["2027.txt"])
+            day1 = dtx.parse_file(repo / "source" / "2027.txt").days[1]
+            self.assertIn("guide us today", day1[-1][1])
 
     def test_report_is_plain_language(self):
         good = parse_text(make_year(2027))

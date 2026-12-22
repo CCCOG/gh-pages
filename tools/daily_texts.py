@@ -96,7 +96,9 @@ _CV = r"\(?\d+[a-f]?\)?(?:\s?(?:[:.,;\-–—]\s?\(?|\(|(?<=\)))\d+(?:[a-f]|ff)?
 TRANSLATIONS = r"(?:[A-Z]{2,6}(?:ue)?\d{0,4}|Phillips)"
 # Books with a single chapter can be cited without a chapter number ("2 John", "Jude").
 _ONE_CHAPTER = r"(?:Obadiah|Philemon|[23] ?John|Jude)"
-REF = rf"(?:{BOOK}\.? {_CV}|{_ONE_CHAPTER}(?![\w:]))"
+# (A colon or period typed in place of the space, "1 Peter:2:25", is accepted and reported.)
+REF = rf"(?:{BOOK}(?:\.? |[:.] ?){_CV}|{_ONE_CHAPTER}(?![\w:]))"
+MISTYPED_REF_RE = re.compile(rf"(?:^|[\s;,–—-]){BOOK}[:.] ?\d")
 REF_RE = re.compile(rf"^{REF}(?: {TRANSLATIONS})?$")
 # A text "ends with a reference" when its last words are e.g. "Psalm 91:4 NKJV".
 ENDS_WITH_REF_RE = re.compile(
@@ -512,6 +514,7 @@ def parse_file(path: Path) -> ParseResult:
                 pd.items.append(with_reference(["watchO", m.group("label").strip(), m.group("text").strip()])
                                 if m else ["info", text])
 
+        runaway = None   # a text that never reached its reference (and so may have eaten the prayer)
         for kind in ("watchD", "docT"):
             line = cur.take()
             if line is None or is_structural(line):
@@ -524,12 +527,21 @@ def parse_file(path: Path) -> ParseResult:
                 text += "\n\n" + verse
             pd.items.append(with_reference([kind, text]))
             if not ends_with_reference(text.split("\n")[0]):
+                runaway = (kind, text)
                 problems.append(Problem("warning", where,
                                         f"The {_NAMES[kind]} does not end with a Bible reference: “{text[:100]}”"))
 
         line = cur.take()
         if line is None or is_structural(line):
-            problems.append(Problem("error", where, "The prayer is missing."))
+            if runaway:
+                kind, text = runaway
+                problems.append(Problem(
+                    "error", where,
+                    f"The prayer could not be found. This usually means the Bible reference at the end of the "
+                    f"{_NAMES[kind]} has a typo, so the text seemed to run on into the prayer. Check the "
+                    f"reference near: “…{text[-130:]}”"))
+            else:
+                problems.append(Problem("error", where, "The prayer is missing."))
             if line is not None:
                 cur.i -= 1
         else:
@@ -604,6 +616,11 @@ def _validate(days, year, problems):
             if kinds.count(kind) != 1 and kind != "dateVerse":
                 continue   # missing ones were already reported while parsing
         for it in days[n]:
+            refs = it[2:] if it[0] in ("dateVerse", "specialVerse") else it[-1:] if len(it) > 2 else []
+            for ref in refs:
+                if MISTYPED_REF_RE.search(ref):
+                    problems.append(Problem("warning", where,
+                                            f"This reference has a typo: “{ref}” (the website link still works)."))
             if it[0] in ("dateVerse", "specialVerse"):
                 if len(it) < 3:
                     problems.append(Problem("warning", where, f"No readings were found for “{it[1]}”."))

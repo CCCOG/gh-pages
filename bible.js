@@ -109,6 +109,7 @@
                 if (known) version = known;
                 return "";
             })
+            .replace(/([A-Za-z])[:.]\s?(\d)/g, "$1 $2")   // typo "1 Peter:2:25" -> "1 Peter 2:25"
             .replace(/[\u2013\u2014]/g, "-")   // en/em dashes
             .replace(/\s+or\s+/g, "; ")
             .replace(/[†*]/g, "")

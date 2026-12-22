@@ -233,6 +233,20 @@ class Problems(unittest.TestCase):
                  "A text. Psalm 1:1\n\nAnother. John 1:1\n\nPrayer for today. Amen.\n")}))
         self.assertTrue(any("February 19" in p.message and "Wednesday" in p.message for p in result.errors))
 
+    def test_mistyped_reference_is_accepted_with_a_note(self):
+        result = parse_text(make_year(overrides={
+            50: ("Wednesday, February 19 — Psalm 1\nGenesis 1:1; Matthew 1:1\n"
+                 "A text. Psalm 1:1\nAnother text. 1 Peter:2:25\nPrayer for today and always. Amen.\n")}))
+        self.assertEqual(result.errors, [])
+        self.assertTrue(any("1 Peter:2:25" in p.message for p in result.warnings))
+        self.assertEqual(result.days[50][2], ["docT", "Another text. 1 Peter:2:25", "1 Peter:2:25"])
+
+    def test_text_without_reference_explains_the_likely_typo(self):
+        result = parse_text(make_year(loose=False, overrides={
+            50: ("Wednesday, February 19 — Psalm 1\nGenesis 1:1; Matthew 1:1\n"
+                 "A text. Psalm 1:1\nAnother text. Peter two\nPrayer for today and always. Amen.\n")}))
+        self.assertTrue(any("typo" in p.message and p.where == "February 19" for p in result.errors))
+
     def test_missing_prayer_is_an_error(self):
         result = parse_text(make_year(overrides={
             50: ("Wednesday, February 19 — Psalm 1\nGenesis 1:1; Matthew 1:1\n\n"

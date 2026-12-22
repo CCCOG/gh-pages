@@ -3,6 +3,8 @@
 
   The church site uses:
     headings  Montserrat, normal weight, dark teal (#1e5254)
+              (used here for headings, links and buttons; the scripture and prayer
+              text is dark grey so it reads easily and the links stand out)
     text      "Bebas Neue Pro SemiExpanded" (an Adobe font licensed to Squarespace that
               can't be used here), dark teal, about 23px, loose line spacing
     buttons   Poppins 500, teal background, white text, 6.4px rounded corners
@@ -17,6 +19,7 @@
 :root {
   --teal: #1e5254;
   --teal-dark: #143a3b;
+  --text: #2b2b2b;
   --text-size: clamp(17px, 3.5vw, 22px);
 }
 
@@ -24,7 +27,7 @@ body {
   margin: 0;
   padding: 0 2px 24px;
   background: transparent;
-  color: var(--teal);
+  color: var(--text);
   font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   font-size: var(--text-size);
   line-height: 1.6;
